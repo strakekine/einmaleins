@@ -15,7 +15,7 @@ const M = new Function(quelle + `
            sanitizeStars, sterneNachtragen, sterneStand, papaCode, WAREN, kaufen, anziehen, ablegen, needBackup,
            STUFEN, FUTTER, stufeVon, ausgewachsen, naechsteStufe, fuettern, wachsStart,
            KLEIDUNG, kindKaufen, kindAnziehen, kindAblegen, blitzAussage, blitzPunkte, blitzKarotten, memoryKarten, memoryKarotten,
-           rennKarotten, RENN_ZIEL, mitFaktor, MEM_PAARE, TIERE, tierKaufen, QUESTS, tagesQuests, questStand, questMelden, ABZEICHEN, abzeichenNeu };`)();
+           rennKarotten, RENN_ZIEL, mitFaktor, zeichenText, auswerten, vonLinks, falle, erlaubt, warumNicht, ausfuehren, rechenweg, pvsAufgabe, pvsAufgaben, pvsAuswahl, klammerRaetsel, auswahl, MEM_PAARE, TIERE, tierKaufen, QUESTS, tagesQuests, questStand, questMelden, ABZEICHEN, abzeichenNeu };`)();
 
 let fehler = 0, n = 0;
 function ok(bed, text){ n++; if(!bed){ fehler++; console.log("✗ " + text); } }
@@ -178,6 +178,49 @@ ok(M.abzeichenNeu({}, st0).length === 0, "am Anfang keine Abzeichen");
 ok(M.abzeichenNeu({}, { ...st0, medaillen:1, stufe:3 }).join() === "medaille1,jaehrling,pony", "Medaille, Jährling, Pony");
 ok(M.abzeichenNeu({ medaille1:1 }, { ...st0, medaillen:5 }).length === 0, "einmal verdient, nicht doppelt");
 ok(new Set(M.ABZEICHEN.map(a => a.id)).size === M.ABZEICHEN.length, "Abzeichen-ids eindeutig");
+
+/* --- Punkt vor Strich und Klammern --- */
+const T = (s) => s.split(" ").flatMap(x => x.startsWith("(") ? ["(", ...T(x.slice(1))] : x.endsWith(")") && x.length > 1 ? [...T(x.slice(0, -1)), ")"] : [/^\d+$/.test(x) ? +x : x]);
+const fall = (txt, richtig, linksOderOhne) => {
+  const t = T(txt);
+  ok(M.zeichenText(t) === txt, "Text zurück: " + txt + " → " + M.zeichenText(t));
+  ok(M.auswerten(t) === richtig, txt + " = " + richtig + " (ist " + M.auswerten(t) + ")");
+  if(linksOderOhne !== undefined) ok(M.falle(t) === linksOderOhne, txt + ": Falle " + linksOderOhne + " (ist " + M.falle(t) + ")");
+};
+fall("2 + 3 · 4", 14, 20); fall("20 − 2 · 5", 10, 90); fall("30 − 24 : 6", 26, 1); fall("3 · 4 + 2 · 5", 22, 70);
+fall("(2 + 3) · 4", 20, 14); fall("9 · (10 − 3)", 63, 87); fall("(15 + 21) : 6", 6, 18.5); fall("40 − (3 + 4) · 5", 5, 57);
+fall("(8 − 2) · (3 + 4)", 42); fall("60 : (4 + 2) + 3 · 3", 19); fall("10 − 3 + 2", 9, 9); fall("24 : 4 · 2", 12, 12);
+const weg = M.rechenweg(T("18 − 3 · 4 + 2"));
+ok(weg.map(w => w.a + w.op + w.b + "=" + w.wert).join(" ") === "3·4=12 18−12=6 6+2=8", "Rechenweg 18 − 3 · 4 + 2: " + weg.map(w => w.a + w.op + w.b + "=" + w.wert).join(" "));
+ok(M.rechenweg(T("(8 − 2) · (3 + 4)")).map(w => w.wert).join() === "6,7,42", "Rechenweg zwei Klammern");
+ok(M.rechenweg(T("2 − 5 + 4")) === null, "Rechenweg mit negativem Zwischenergebnis → null");
+const e1 = T("18 − 3 · 4 + 2");
+ok(M.erlaubt(e1, 3) && !M.erlaubt(e1, 1) && !M.erlaubt(e1, 5), "erlaubt: nur 3 · 4 zuerst");
+ok(M.warumNicht(e1, 1) === "Punkt vor Strich!", "Hinweis Punkt vor Strich");
+const e2 = T("3 · 4 + 2 · 5"); ok(M.erlaubt(e2, 1) && M.erlaubt(e2, 5) && !M.erlaubt(e2, 3), "beide Malaufgaben dürfen zuerst");
+const e3 = T("24 : 4 · 2"); ok(M.erlaubt(e3, 1) && !M.erlaubt(e3, 3), "Punkt hintereinander: von links");
+const e4 = T("10 − 3 + 2"); ok(M.erlaubt(e4, 1) && !M.erlaubt(e4, 3) && M.warumNicht(e4, 3) === "Von links nach rechts!", "Strich hintereinander: von links");
+const e5 = T("(2 + 3) · 4"); ok(M.erlaubt(e5, 2) && !M.erlaubt(e5, 5) && M.warumNicht(e5, 5) === "Erst die Klammer!", "Klammer zuerst");
+ok(M.zeichenText(M.ausfuehren(e5, 2)) === "5 · 4", "Klammer um eine Zahl fällt weg");
+let pvsFehler = 0;
+for(const st of [1, 2, 3, 4]) for(let x = 0; x < 400; x++){
+  const c = M.pvsAufgabe(st, [2, 3, 4, 5, 6, 7, 8, 9, 10], rnd), w = M.rechenweg(c.t), aus = M.auswahl(c, rnd);
+  const gut = w && c.a === M.auswerten(c.t) && c.a >= 0 && c.a <= 200 && Number.isInteger(c.a) && (st === 1 || w.length >= 2)
+    && (st !== 3 || c.t.includes("(")) && aus.length === 4 && new Set(aus).size === 4 && aus.filter(v => v === c.a).length === 1 && aus.every(v => v >= 0);
+  const f = M.falle(c.t);
+  if(!gut || (Number.isInteger(f) && f >= 0 && f !== c.a && !aus.includes(f))){ if(!pvsFehler) console.log("  Beispiel:", st, c.text, c.a, aus); pvsFehler++; }
+}
+ok(pvsFehler === 0, "1600 Aufgaben aller Stufen: Rechenweg ganzzahlig, Ergebnis ≤ 200, Falle unter den Ballen (" + pvsFehler + " Fehler)");
+ok(M.pvsAufgaben(1, [3], 10, rnd).length === 10, "10 verschiedene Aufgaben auch mit nur einer Reihe");
+let kFehler = 0;
+for(const st of ["leicht", "mittel", "schwer"]) for(let x = 0; x < 300; x++){
+  const r = M.klammerRaetsel(st, rnd), werte = r.optionen.map(o => o.wert);
+  const gut = r.optionen.length === 3 && r.optionen.filter(o => o.ok).length === 1 && new Set(r.optionen.map(o => o.text)).size === 3
+    && r.optionen.filter(o => !o.ok).every(o => o.wert !== r.ziel)
+    && r.optionen.every(o => M.auswerten(T(o.text)) === o.wert && o.text.replace(/[()]/g, "") === r.basis) && r.optionen.find(o => o.ok).wert === r.ziel;
+  if(!gut){ if(!kFehler) console.log("  Beispiel:", st, JSON.stringify(r)); kFehler++; }
+}
+ok(kFehler === 0, "900 Klammer-Rätsel: genau eine richtige, drei verschiedene Schreibweisen (" + kFehler + " Fehler)");
 
 /* --- Sicherung --- */
 ok(M.needBackup(jetzt - 8 * D, null, jetzt) && !M.needBackup(jetzt - 2 * D, null, jetzt) && !M.needBackup(null, null, jetzt), "Sicherungs-Erinnerung");

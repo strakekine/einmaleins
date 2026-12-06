@@ -107,12 +107,33 @@ große Aufgabenschrift — Memory-Karten heißen darum `m-aufgabe`/`m-ergebnis` 
 **Home-Bildschirm-Symbol** (Fassung f, vom Nutzer: „witzig, mit Pferd und 1×1“): „Professor-Pferd“ — Pferdekopf aus `pferdSVG` (froh) mit
 Brille und Doktorhut, darüber „1×1“; als PNG 180×180 eingebettet (`apple-touch-icon`). Zwei Varianten verworfen: nur Brille, Karotte im Maul.
 iOS übernimmt ein neues Symbol nur beim **neuen Anlegen** auf dem Home-Bildschirm.
+**Punkt vor Strich und Klammern** (vom Nutzer, 06.12.2026, Fassung 06.12. a; „ist schon auf dem Programm“ in der Schule;
+vorher vier Entwürfe als Bild gezeigt, alle gewünscht):
+- **Rechenart „Punkt vor Strich“** (`S.op = "pvs"`) neben Mal/Geteilt/Gemischt, **Stufe** `S.pvs` (`PVS_STUFEN`: 1 eine
+  Punktrechnung, 2 zwei Punktrechnungen, 3 Klammern, 4 alles gemischt). Aufgaben werden **jedes Mal neu gemischt**
+  (`pvsAufgabe`/`pvsAufgaben`, Malglieder aus den gewählten Reihen über `glied`), Karte `o:"x"` mit Zeichenliste `t`;
+  alle Zwischenergebnisse ganz und ≥ 0, Ergebnis ≤ 200. **Ändern den Karteikasten nicht** (`grade` nur für `o !== "x"`),
+  zählen aber für Lerntag, Medaillen, Karotten, Tagesaufgaben; Reihen-Medaille nicht. Läuft in Heuballen, Rechnen und
+  auch in Rennen/Wahr-oder-falsch/Memory (die nehmen `aktuelleKarten()`; lange Memory-Karten kleiner, `.lang`).
+- **Regeln** (Logik-Block, getestet): `auswerten` (Klammer, Punkt vor Strich), `vonLinks`, `falle` (mit Klammer =
+  Klammer übersehen, sonst stur von links), `erlaubt(t, j)` streng nach Schulregel (in der Gruppe erst Klammern, Punkt
+  vor Strich, gleichrangig von links; zwei Malglieder dürfen beide zuerst), `warumNicht`, `rechenweg`, `ausfuehren`.
+- **Heuballen:** `pvsAuswahl` legt die **Falle** immer unter die Ballen, wenn sie ganz, ≥ 0 und anders ist. Nach einem
+  Fehler zeigt `#rechenweg` Schritt für Schritt (erster Schritt farbig, „Punkt vor Strich!“/„Klammer zuerst!“), 3,6 s.
+- **Spielwiese:** „**Was zuerst?**“ (`zuerst*`: Rechnung antippen, die jetzt drankommt, sie fällt zusammen, bis eine Zahl
+  bleibt; falscher Tipp → Hinweis aus `warumNicht`; Leicht Stufe 1, Mittel 2/3, Schwer 4) und „**Klammer-Rätsel**“
+  (`klammerRaetsel`: 3 bzw. 4 Zahlen ohne Geteilt, Ergebnis vorgegeben, 3 Schreibweisen, genau eine richtig — die
+  falschen dürfen gleich ausgehen, z. B. „2 + (3 · 4)“, die Klammer, die nichts ändert). Je 8 Aufgaben (`REGEL_RUNDE`),
+  Karotten = fehlerfrei gelöste + 3 bei allem fehlerfrei, × Stufe; zählen nicht für den Lerntag.
+- Tagesaufgaben neu: „Spiele ein Level Punkt vor Strich“, „Spiele ‚Was zuerst?‘ oder das Klammer-Rätsel“. Abzeichen neu:
+  „Rechenregel-Profi“ (5 Level Punkt vor Strich mit Silber/Gold, `STAT.regelGut`), „Klammer-Detektiv“ (Rätsel fehlerfrei
+  ab Mittel, `STAT.klammerPerfekt`).
 **Speicher:** `einmaleins_v1` (+ `_p`, `_days`, `_stars`, `_shop`, `_med`, `_exp`, `_dirty`, `_snooze`),
 Sicherung als Datei über `navigator.share`, Erinnerung nach einer Woche ungesichert.
 **Fassung** `FASSUNG` unten im Startbild, bei jeder Änderung hochzählen.
 **Testen:** `node test/einmaleins.mjs` (Logik zwischen `Logik`…`Oberfläche`, Gegenprobe gemacht) und
 `node test/einmaleins-oberflaeche.mjs` (Browser, 820×1180, Tagesaufgaben im Test fest gesetzt: Levels beider Arten,
-Herzen, Tafel, Aussehen, Kleidung, Rennen gewinnen/verlieren, Wahr oder falsch, Memory, Laden, Füttern mit Aufstieg, Abbrechen behält Karotten, zwei Reihen/nur unterste zählt, Fokus beim Namen, Neuladen, Papa-Code). **Am iPad noch nicht ausprobiert.**
+Herzen, Tafel, Aussehen, Kleidung, Rennen gewinnen/verlieren, Wahr oder falsch, Memory, Laden, Füttern mit Aufstieg, Abbrechen behält Karotten, Punkt vor Strich mit Rechenweg und Falle, Was zuerst?, Klammer-Rätsel, zwei Reihen/nur unterste zählt, Fokus beim Namen, Neuladen, Papa-Code). **Am iPad noch nicht ausprobiert.**
 
 ## Testen
 

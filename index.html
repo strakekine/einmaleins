@@ -106,6 +106,28 @@
   .blitzpad button{border:0;border-radius:22px;font-size:26px;font-weight:900;color:#fff;padding:28px 0;box-shadow:0 5px 0 rgba(0,0,0,.2)}
   .blitzpad .ja{background:var(--gruen)} .blitzpad .nein{background:var(--rot)}
   .blitzpad button:active{transform:translateY(3px)}
+  .aufgabe.lang{font-size:clamp(30px,6.2vw,56px)}
+  .rechenweg{margin:0 auto 6px;max-width:560px;width:calc(100% - 28px);background:#fff;border:3px solid #ffd3a3;border-radius:18px;
+    padding:6px 16px;font-weight:800;font-size:clamp(18px,3.6vw,26px);line-height:1.6}
+  .rechenweg mark{background:#ffb547;color:#fff;border-radius:8px;padding:0 6px}
+  .rechenweg .klein{font-size:15px}
+  #regel{display:none;position:absolute;left:0;right:0;top:0;z-index:3;padding:4px 14px;text-align:center}
+  #spiel.zuerst #regel,#spiel.klammer #regel{display:block}
+  #spiel.zuerst #reihen,#spiel.klammer #reihen{display:none}
+  #spiel.zuerst .wiese,#spiel.klammer .wiese{height:100%;background:linear-gradient(transparent 64%,var(--wiese) 64%)}
+  #spiel.zuerst .wiese .pferd,#spiel.klammer .wiese .pferd{height:34%}
+  .r-hinweis{font-weight:800;font-size:19px;color:var(--muted);min-height:1.5em}
+  .r-hinweis.ok{color:var(--gruen)} .r-hinweis.rot{color:var(--rot)}
+  .r-term{font-weight:900;font-size:clamp(34px,7vw,58px);margin:8px 0 14px}
+  .r-ziel{color:#e2731f}
+  .r-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+  .r-chip{border:0;background:#fff;border-radius:16px;padding:12px 18px;font-size:clamp(24px,4.6vw,34px);font-weight:900;box-shadow:0 4px 0 var(--linie)}
+  .r-chip:active{transform:translateY(3px)}
+  .r-optionen{display:grid;gap:12px;max-width:520px;margin:0 auto}
+  .r-option{border:3px solid var(--linie);background:#fff;border-radius:18px;padding:12px;font-size:clamp(24px,4.8vw,34px);font-weight:900}
+  .r-option.richtig{border-color:var(--gruen);background:#effbe9} .r-option.falsch{border-color:var(--rot);background:#ffecec}
+  .r-option small{display:block;font-size:16px;color:var(--muted)}
+  .memkarte.lang{font-size:clamp(14px,2.7vw,23px)}
   #spiel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   .karotten{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:18px;background:#fff1e0;border:2px solid #ffd3a3;border-radius:999px;padding:6px 14px}
 
@@ -306,6 +328,8 @@
       <button class="spielknopf" data-spiel="rennen"><b>🏇</b>Pferderennen<small>Rechne schneller als das andere Pferd</small></button>
       <button class="spielknopf" data-spiel="blitz"><b>⚡</b>Wahr oder falsch?<small>60 Sekunden — stimmt das?</small></button>
       <button class="spielknopf" data-spiel="memory"><b>🧠</b>Memory<small>Finde Aufgabe und Ergebnis</small></button>
+      <button class="spielknopf" data-spiel="zuerst"><b>👆</b>Was zuerst?<small>Punkt vor Strich, Klammer zuerst — Schritt für Schritt</small></button>
+      <button class="spielknopf" data-spiel="klammer"><b>🧩</b>Klammer-Rätsel<small>Wo kommt die Klammer hin?</small></button>
     </div>
     <p class="klein">Vor jedem Spiel wählst du, wie schwer: 🌱 Leicht, 🌿 Mittel (🥕 ×1,5) oder 🌳 Schwer (🥕 ×2). Die Spiele üben mit den Reihen von „Was üben wir?“. Sicher ⭐ werden Aufgaben aber nur bei Heuballen und Rechnen.</p>
   </div>
@@ -313,6 +337,7 @@
   <div class="karte">
     <h2>Was üben wir?</h2>
     <div class="chips" id="opChips"></div>
+    <div class="chips" id="pvsChips" style="margin-top:8px"></div>
     <div class="feldname">Reihen</div>
     <div class="chips" id="reihenChips"></div>
     <div class="feldname">Tempo der Heuballen</div>
@@ -383,10 +408,12 @@
     <span class="karotten" id="spKarotten"></span>
   </div>
   <div class="aufgabe" id="aufgabe"></div>
+  <div class="rechenweg" id="rechenweg" hidden></div>
   <div class="feld" id="feld">
     <div id="reihen"></div>
     <div id="bahn"></div>
     <div id="memory" class="memgrid"></div>
+    <div id="regel"></div>
     <div class="wiese" id="wiese"><div class="pferd" id="spPferd"></div></div>
   </div>
   <div class="pad">
@@ -481,7 +508,7 @@ function cardsFor(op, rows, max){
   return out;
 }
 function cardFromId(id){ const [o, k, r] = id.split(":"); return { id, o, k:+k, r:+r }; }
-function frage(c){ return c.o === "m" ? { text:c.k + " · " + c.r, a:c.k * c.r } : { text:(c.k * c.r) + " : " + c.r, a:c.k }; }
+function frage(c){ if(c.o === "x") return { text:c.text, a:c.a }; return c.o === "m" ? { text:c.k + " · " + c.r, a:c.k * c.r } : { text:(c.k * c.r) + " : " + c.r, a:c.k }; }
 function loesung(c){ const f = frage(c); return f.text + " = " + f.a; }
 
 /* Bewertung einer ERSTEN Antwort. art = "kisten" | "rechnen", ms = Antwortzeit.
@@ -531,6 +558,7 @@ function faelligZahl(cards, P, now){ return cards.filter(c => !P[c.id] || P[c.id
 /* Drei falsche Antworten für die Heuballen: naheliegende Verwechsler (Nachbar in der Reihe,
    ±1, Reihe daneben, vertauschte Ziffern), nie doppelt, nie ≤ 0. */
 function auswahl(c, rnd = Math.random){
+  if(c.o === "x") return pvsAuswahl(c, rnd);
   const a = frage(c).a, kand = [];
   if(c.o === "m"){
     kand.push((c.k + 1) * c.r, (c.k - 1) * c.r, c.k * (c.r + 1), c.k * (c.r - 1), a + 1, a - 1, a + 10, a - 10, a + 2);
@@ -542,6 +570,174 @@ function auswahl(c, rnd = Math.random){
   for(const x of mischen(kand, rnd)) if(x > 0 && x !== a && !falsch.includes(x) && falsch.length < 3) falsch.push(x);
   for(let x = a + 1; falsch.length < 3; x++) if(!falsch.includes(x)) falsch.push(x);
   return mischen([a, ...falsch], rnd);
+}
+
+/* ----- Punkt vor Strich und Klammern (vom Nutzer, 06.12.2026; in der Schule gerade dran) -----
+   Eine Aufgabe ist eine Liste von Zeichen: Zahlen und "+", "−", "·", ":", "(", ")".
+   Regeln wie in der Grundschule: Klammer zuerst, dann Punkt vor Strich, sonst von links nach rechts.
+   Diese Aufgaben werden jedes Mal neu gemischt und ändern den Karteikasten NICHT (o = "x"). */
+const RECHEN = ["+", "−", "·", ":"], PUNKT = x => x === "·" || x === ":", STRICH = x => x === "+" || x === "−";
+function zeichenText(t){
+  let s = "";
+  t.forEach((x, i) => { s += x === "(" ? (i ? " (" : "(") : x === ")" ? ")" : (i && t[i - 1] !== "(" ? " " : "") + x; });
+  return s.trim();
+}
+function rechne(a, op, b){ return op === "+" ? a + b : op === "−" ? a - b : op === "·" ? a * b : a / b; }
+/* richtig gerechnet (Klammer, Punkt vor Strich) */
+function auswerten(t){
+  let i = 0;
+  const wert = () => { if(t[i] === "("){ i++; const v = summe(); i++; return v; } return t[i++]; };
+  const produkt = () => { let v = wert(); while(PUNKT(t[i])){ const op = t[i++]; v = rechne(v, op, wert()); } return v; };
+  const summe = () => { let v = produkt(); while(STRICH(t[i])){ const op = t[i++]; v = rechne(v, op, produkt()); } return v; };
+  return summe();
+}
+/* der typische Fehler: stur von links, Klammern übersehen */
+function vonLinks(t){
+  const z = t.filter(x => x !== "(" && x !== ")");
+  let v = z[0];
+  for(let i = 1; i < z.length; i += 2) v = rechne(v, z[i], z[i + 1]);
+  return v;
+}
+/* Falle für die Heuballen: mit Klammern = Klammern übersehen, sonst = stur von links */
+function falle(t){ return t.includes("(") ? auswerten(t.filter(x => x !== "(" && x !== ")")) : vonLinks(t); }
+/* Klammergruppe um Stelle j: [Index der "(" oder −1, Index der ")" oder Länge] */
+function gruppe(t, j){
+  let lo = -1, hi = t.length;
+  for(let i = j - 1, d = 0; i >= 0; i--){ if(t[i] === ")") d++; else if(t[i] === "("){ if(d === 0){ lo = i; break; } d--; } }
+  for(let i = j + 1, d = 0; i < t.length; i++){ if(t[i] === "(") d++; else if(t[i] === ")"){ if(d === 0){ hi = i; break; } d--; } }
+  return [lo, hi];
+}
+/* Darf die Rechnung an Stelle j jetzt gerechnet werden? Streng nach Schulregel: liegt in ihrer
+   Gruppe noch eine Klammer, kommt die zuerst; Punkt nur, wenn davor im selben Glied kein Punkt
+   mehr wartet; Strich nur, wenn in der Gruppe kein Punkt mehr steht und es der erste Strich ist. */
+function erlaubt(t, j){
+  if(!RECHEN.includes(t[j]) || typeof t[j - 1] !== "number" || typeof t[j + 1] !== "number") return false;
+  const [lo, hi] = gruppe(t, j);
+  for(let i = lo + 1; i < hi; i++) if(t[i] === "(") return false;
+  if(PUNKT(t[j])){ for(let i = j - 1; i > lo; i--){ if(STRICH(t[i])) break; if(PUNKT(t[i])) return false; } return true; }
+  for(let i = lo + 1; i < hi; i++) if(PUNKT(t[i])) return false;
+  for(let i = lo + 1; i < j; i++) if(STRICH(t[i])) return false;
+  return true;
+}
+/* Warum nicht? Für den Hinweis beim Fehler */
+function warumNicht(t, j){
+  const [lo, hi] = gruppe(t, j);
+  for(let i = lo + 1; i < hi; i++) if(t[i] === "(") return "Erst die Klammer!";
+  if(STRICH(t[j])) for(let i = lo + 1; i < hi; i++) if(PUNKT(t[i])) return "Punkt vor Strich!";
+  return "Von links nach rechts!";
+}
+/* Klammern um eine einzelne Zahl wegnehmen */
+function aufraeumen(t){
+  t = t.slice();
+  for(let i = 0; i + 2 < t.length; i++) if(t[i] === "(" && typeof t[i + 1] === "number" && t[i + 2] === ")"){ t.splice(i, 3, t[i + 1]); i = -1; }
+  return t;
+}
+/* Rechnung an Stelle j ausführen */
+function ausfuehren(t, j){ const n = t.slice(); n.splice(j - 1, 3, rechne(t[j - 1], t[j], t[j + 1])); return aufraeumen(n); }
+/* Rechenweg Schritt für Schritt: [{a, op, b, wert, vorher}] — null, wenn unterwegs etwas nicht aufgeht */
+function rechenweg(t){
+  let cur = aufraeumen(t); const schritte = [];
+  while(cur.length > 1){
+    const j = cur.findIndex((x, i) => erlaubt(cur, i));
+    if(j < 0) return null;
+    const v = rechne(cur[j - 1], cur[j], cur[j + 1]);
+    if(!Number.isInteger(v) || v < 0) return null;
+    schritte.push({ a:cur[j - 1], op:cur[j], b:cur[j + 1], wert:v, vorher:zeichenText(cur) });
+    cur = ausfuehren(cur, j);
+  }
+  return schritte;
+}
+/* Ein Malglied aus den gewählten Reihen: k · r, r · k oder (k·r) : r */
+function glied(rows, rnd){
+  const r = rows[Math.floor(rnd() * rows.length)], k = 1 + Math.floor(rnd() * 10), w = rnd();
+  return w < 0.4 ? { t:[k, "·", r], v:k * r } : w < 0.7 ? { t:[r, "·", k], v:k * r } : { t:[k * r, ":", r], v:k };
+}
+const PVS_STUFEN = { 1:"Eine Punktrechnung", 2:"Zwei Punktrechnungen", 3:"Klammern", 4:"Alles gemischt" };
+/* Eine neue Aufgabe der Stufe 1–4. Alle Zwischenergebnisse ganz und nicht negativ, Ergebnis höchstens 200. */
+function pvsAufgabe(stufe, rows, rnd = Math.random){
+  const z = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
+  for(let versuch = 0; versuch < 200; versuch++){
+    let t;
+    if(stufe === 1){
+      const g = glied(rows, rnd), f = z(0, 3);
+      t = f === 0 ? [z(1, 30), "+", ...g.t] : f === 1 ? [...g.t, "+", z(1, 30)]
+        : f === 2 ? [g.v + z(1, 30), "−", ...g.t] : [...g.t, "−", z(1, Math.max(1, g.v))];
+    } else if(stufe === 2){
+      let a = glied(rows, rnd), b = glied(rows, rnd);
+      if(rnd() < 0.5){ if(a.v < b.v) [a, b] = [b, a]; t = [...a.t, "−", ...b.t]; } else t = [...a.t, "+", ...b.t];
+    } else if(stufe === 3){
+      const c = rows[Math.floor(rnd() * rows.length)], f = z(0, 4);
+      if(f === 0){ const s = z(2, 10), a = z(1, s - 1); t = ["(", a, "+", s - a, ")", "·", c]; }
+      else if(f === 1){ const d = z(1, 10), b = z(1, 12); t = [c, "·", "(", d + b, "−", b, ")"]; }
+      else if(f === 2){ const q = z(1, 10), s = q * c, a = z(1, Math.max(1, s - 1)); t = ["(", a, "+", s - a, ")", ":", c]; }
+      else if(f === 3){ const q = z(1, 10), b = z(1, 20); t = ["(", q * c + b, "−", b, ")", ":", c]; }
+      else { const a = z(2, 20), b = z(2, 20); t = [a + b + z(1, 40), "−", "(", a, "+", b, ")"]; }
+    } else {
+      const f = z(0, 4);
+      if(f === 0){ const a = z(1, 6), b = z(1, 6), c = z(2, 9), v = (a + b) * c; t = ["(", a, "+", b, ")", "·", c, "−", z(1, v - 1)]; }
+      else if(f === 1){ const a = z(1, 5), b = z(1, 5), d = z(2, 6); t = [(a + b) * d + z(0, 30), "−", "(", a, "+", b, ")", "·", d]; }
+      else if(f === 2){ const b = z(1, 5), a = b + z(1, 6), c = z(1, 5), d = z(1, 5); t = ["(", a, "−", b, ")", "·", "(", c, "+", d, ")"]; }
+      else if(f === 3){ const g = glied(rows, rnd); t = [...g.t, "+", "(", z(1, 6), "+", z(1, 6), ")", "·", z(2, 5)]; }
+      else { const a = glied(rows, rnd), b = glied(rows, rnd); t = [z(1, 20), "+", ...a.t, "−", ...b.t]; }
+    }
+    const weg = rechenweg(t);
+    if(!weg) continue;
+    const a = auswerten(t);
+    if(a > 200 || (stufe > 1 && weg.length < 2)) continue;
+    const text = zeichenText(t);
+    return { id:"x:" + text, o:"x", text, a, t };
+  }
+  return { id:"x:2 + 3 · 4", o:"x", text:"2 + 3 · 4", a:14, t:[2, "+", 3, "·", 4] };
+}
+function pvsAufgaben(stufe, rows, n, rnd = Math.random){
+  const out = [], gesehen = new Set();
+  for(let i = 0; out.length < n && i < n * 20; i++){
+    const c = pvsAufgabe(stufe, rows, rnd);
+    if(!gesehen.has(c.id)){ gesehen.add(c.id); out.push(c); }
+  }
+  return out;
+}
+/* Heuballen: die Falle (von links gerechnet / Klammer übersehen) ist immer dabei, wenn sie anders ausgeht */
+function pvsAuswahl(c, rnd = Math.random){
+  const a = c.a, f = falle(c.t), weg = rechenweg(c.t) || [], kand = [];
+  if(weg.length) kand.push(weg[0].wert);
+  kand.push(a + 1, a - 1, a + 2, a - 2, a + 10, a - 10);
+  const falsch = [];
+  if(Number.isInteger(f) && f >= 0 && f !== a) falsch.push(f);
+  for(const x of mischen(kand, rnd)) if(Number.isInteger(x) && x >= 0 && x !== a && !falsch.includes(x) && falsch.length < 3) falsch.push(x);
+  for(let x = a + 3; falsch.length < 3; x++) if(!falsch.includes(x)) falsch.push(x);
+  return mischen([a, ...falsch], rnd);
+}
+/* Klammer-Rätsel: Zahlen und Rechenzeichen stehen fest, das Ergebnis auch — welche Klammer macht es wahr?
+   Genau eine Möglichkeit ist richtig; die falschen dürfen untereinander gleich ausgehen.
+   Leicht: 3 Zahlen mit + und ·, Mittel: 3 Zahlen mit + − ·, Schwer: 4 Zahlen. Kein Geteilt (ginge selten auf). */
+function klammerRaetsel(stufe, rnd = Math.random){
+  const n = stufe === "schwer" ? 4 : 3, ops = stufe === "leicht" ? ["+", "·"] : ["+", "−", "·"];
+  for(let versuch = 0; versuch < 300; versuch++){
+    const zahlen = Array.from({ length:n }, () => 1 + Math.floor(rnd() * 9));
+    const zeichen = Array.from({ length:n - 1 }, () => ops[Math.floor(rnd() * ops.length)]);
+    if(!zeichen.includes("·") || zeichen.every(x => x === zeichen[0])) continue;
+    const basis = []; zahlen.forEach((x, i) => { basis.push(x); if(i < n - 1) basis.push(zeichen[i]); });
+    const varianten = [{ t:basis }];
+    for(let i = 0; i < n; i++) for(let j = i + 1; j < n; j++){
+      if(i === 0 && j === n - 1) continue;
+      const t = basis.slice(); t.splice(2 * j + 1, 0, ")"); t.splice(2 * i, 0, "("); varianten.push({ t });
+    }
+    const gueltig = varianten.map(v => ({ text:zeichenText(v.t), t:v.t, weg:rechenweg(v.t) }))
+      .filter(v => v.weg).map(v => ({ ...v, wert:auswerten(v.t) })).filter(v => v.wert <= 100);
+    const ohne = gueltig.find(v => v.t === basis);
+    if(!ohne) continue;
+    const anders = gueltig.filter(v => v.t !== basis && v.wert !== ohne.wert);
+    if(!anders.length) continue;
+    const ziel = anders[Math.floor(rnd() * anders.length)];
+    /* falsche Möglichkeiten: alle anderen mit anderem Ergebnis — auch „2 + (3 · 4)“, die Klammer, die nichts ändert */
+    const andere = mischen(gueltig.filter(v => v.wert !== ziel.wert), rnd);
+    const gewaehlt = [ziel, ...andere.slice(0, 2)];
+    if(gewaehlt.length < 3) continue;
+    return { basis:zeichenText(basis), ziel:ziel.wert,
+      optionen:mischen(gewaehlt.map(v => ({ text:v.text, wert:v.wert, ok:v.wert === ziel.wert })), rnd) };
+  }
+  return { basis:"2 + 3 · 4", ziel:20, optionen:[{ text:"(2 + 3) · 4", wert:20, ok:true }, { text:"2 + (3 · 4)", wert:14, ok:false }, { text:"2 + 3 · 4", wert:14, ok:false }] };
 }
 
 /* Medaille: Gold = fehlerfrei und flott, Silber = höchstens ein Fehler, Bronze = geschafft.
@@ -781,6 +977,8 @@ const QUESTS = [
   { id:"memory",   text:"Spiele ein Memory fertig",              ziel:1,  typ:"memory" },
   { id:"fuettern", text:"Füttere dein Pferd",                    ziel:1,  typ:"fuettern" },
   { id:"rechnen",  text:"Spiele ein Level RECHNEN",              ziel:1,  typ:"rechnen_level" },
+  { id:"pvs",      text:"Spiele ein Level Punkt vor Strich",     ziel:1,  typ:"pvs_level" },
+  { id:"regel",    text:"Spiele „Was zuerst?“ oder das Klammer-Rätsel", ziel:1, typ:"regelspiel" },
 ];
 const QUEST_KAROTTEN = 10, QUEST_BONUS = 10;
 function tagesQuests(k, ohneFuttern){
@@ -822,6 +1020,8 @@ const ABZEICHEN = [
   { id:"fleissig",   bild:"💯", name:"Fleißig",           text:"500 Aufgaben richtig gelöst",          test:st => st.richtig >= 500 },
   { id:"reiter",     bild:"⛑️", name:"Reiter-Outfit",     text:"Reithelm, Reithose und Reitstiefel",   test:st => st.reiterOutfit },
   { id:"tagesheld",  bild:"✅", name:"Tagesheld",         text:"Alle drei Tagesaufgaben an einem Tag",  test:st => st.tageshelden >= 1 },
+  { id:"regelprofi", bild:"🧮", name:"Rechenregel-Profi", text:"5 Level Punkt vor Strich mit Silber oder Gold", test:st => st.regelGut >= 5 },
+  { id:"klammer",    bild:"🧩", name:"Klammer-Detektiv",  text:"Klammer-Rätsel fehlerfrei (ab Mittel)",  test:st => st.klammerPerfekt >= 1 },
   { id:"tierfreund", bild:"🐾", name:"Tierfreund",        text:"Alle Stalltiere wohnen bei dir",        test:st => st.tiere >= TIERE.length },
 ];
 function abzeichenNeu(hat, st){ return ABZEICHEN.filter(a => !hat[a.id] && a.test(st)).map(a => a.id); }
@@ -831,7 +1031,7 @@ function needBackup(dirty, snooze, now){ return !!dirty && now - dirty >= 7 * DA
 
 /* ===================== Oberfläche ===================== */
 /* Fassung — bei JEDER Änderung hochzählen (am iPad läuft nach einem Push oft noch die alte Datei). */
-const FASSUNG = "23.11.2026 g";
+const FASSUNG = "06.12.2026 a";
 const KEY = "einmaleins_v1";
 const $ = id => document.getElementById(id);
 function esc(s){ return String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
@@ -847,10 +1047,11 @@ function sanitize(x){
   return {
     pferd:String(x.pferd || "").slice(0, 20), kind:String(x.kind || "").slice(0, 20),
     fell:FELLE[x.fell] ? x.fell : "fuchs",
-    op:["mal", "geteilt", "mix"].includes(x.op) ? x.op : "mal",
+    op:["mal", "geteilt", "mix", "pvs"].includes(x.op) ? x.op : "mal",
     rows, max, tempo:TEMPO[x.tempo] ? x.tempo : "normal", ton:x.ton !== false,
     kette:x.kette === "einzeln" ? "einzeln" : "mehr",
-    stufen:Object.fromEntries(["rennen", "blitz", "memory"].map(k => [k, x.stufen && SCHWIERIG[x.stufen[k]] ? x.stufen[k] : "mittel"])),
+    pvs:[1, 2, 3, 4].includes(x.pvs) ? x.pvs : 1,
+    stufen:Object.fromEntries(["rennen", "blitz", "memory", "zuerst", "klammer"].map(k => [k, x.stufen && SCHWIERIG[x.stufen[k]] ? x.stufen[k] : "mittel"])),
     haut:HAUT[x.haut] ? x.haut : "hell", haar:HAARFARBE[x.haar] ? x.haar : "braun",
     frisur:FRISUREN[x.frisur] ? x.frisur : "zopf", shirt:SHIRTS[x.shirt] ? x.shirt : "blau",
     tafelOp:x.tafelOp === "d" ? "d" : "m",
@@ -883,7 +1084,8 @@ function sanitizePf(x, shop){
   return { w:Math.max(0, Math.min(STUFEN[STUFEN.length - 1].ab, +x.w || 0)), lieb:FUTTER.some(f => f.id === x.lieb) ? x.lieb : "apfel", liebBekannt:!!x.liebBekannt };
 }
 let PF = sanitizePf(lsGet("_pf", null), SHOP);
-function sanitizeStat(x){ x = x || {}; return { siege:x.siege | 0, blitzBest:x.blitzBest | 0, memoryBest:x.memoryBest | 0, richtig:x.richtig | 0, tageshelden:x.tageshelden | 0 }; }
+function sanitizeStat(x){ x = x || {}; return { siege:x.siege | 0, blitzBest:x.blitzBest | 0, memoryBest:x.memoryBest | 0, richtig:x.richtig | 0, tageshelden:x.tageshelden | 0,
+  regelGut:x.regelGut | 0, klammerPerfekt:x.klammerPerfekt | 0 }; }
 let STAT = sanitizeStat(lsGet("_stat", null)), ABZ = lsGet("_abz", null) || {}, TQ = lsGet("_tq", null);
 function persist(){ lsSet("", S); lsSet("_p", P); lsSet("_days", DAYS); lsSet("_stars", STARS); lsSet("_shop", SHOP); lsSet("_med", MED); lsSet("_pf", { w:PF.w, lieb:PF.lieb, liebBekannt:PF.liebBekannt });
   lsSet("_stat", STAT); lsSet("_abz", ABZ); lsSet("_tq", TQ); }
@@ -1078,12 +1280,13 @@ let VIEW = "home";
 function zeige(v){ VIEW = v; document.body.dataset.view = v; window.scrollTo(0, 0); }
 function fokusIn(box){ const a = document.activeElement; return a && box.contains(a) && a.tagName === "INPUT"; }
 
-function aktuelleKarten(){ return cardsFor(S.op, S.rows, S.max); }
+/* Punkt vor Strich: Aufgaben jedes Mal neu gemischt (mit den gewählten Reihen), sonst die festen Einmaleins-Karten */
+function aktuelleKarten(){ return S.op === "pvs" ? pvsAufgaben(S.pvs, S.rows, 40) : cardsFor(S.op, S.rows, S.max); }
 function alleKarten(){ return cardsFor("mix", Array.from({ length:S.max }, (_, i) => i + 1), S.max); }
 function sicherZahl(){ return Object.values(P).filter(p => p.f === 4).length; }
 
 function renderHome(){
-  const now = Date.now(), karten = aktuelleKarten(), faellig = faelligZahl(karten, P, now);
+  const now = Date.now(), karten = cardsFor(S.op === "pvs" ? "mix" : S.op, S.rows, S.max), faellig = faelligZahl(karten, P, now);
   const heute = DAYS[dayKey(now)] || { n:0, r:0 }, tagOk = dayDone(heute);
   const neu = karten.filter(c => !P[c.id]).length, wieder = faellig - neu;
   $("homeSub").textContent = (S.kind ? "Hallo " + S.kind + "! " : "") + "Heute mit " + pferdName() + " 🐴";
@@ -1098,8 +1301,10 @@ function renderHome(){
   if(!ausgewachsen(PF.w) && SHOP.k >= Math.min(...FUTTER.map(f => f.preis)))
     $("blase").innerHTML += `<br><span class="klein">Psst … ich hätte Appetit auf etwas Leckeres! Schau mal unter <b>Füttern</b> 🍎</span>`;
 
-  $("opChips").innerHTML = [["mal", "Mal ·"], ["geteilt", "Geteilt :"], ["mix", "Gemischt"]]
+  $("opChips").innerHTML = [["mal", "Mal ·"], ["geteilt", "Geteilt :"], ["mix", "Gemischt"], ["pvs", "Punkt vor Strich"]]
     .map(([k, t]) => `<button class="chip${S.op === k ? " an" : ""}" data-op="${k}">${t}</button>`).join("");
+  $("pvsChips").innerHTML = S.op !== "pvs" ? "" : Object.entries(PVS_STUFEN)
+    .map(([k, t]) => `<button class="chip${S.pvs === +k ? " an" : ""}" data-pvs="${k}">${k} · ${t}</button>`).join("");
   const reihen = Array.from({ length:S.max }, (_, i) => i + 1);
   const alle = reihen.every(r => S.rows.includes(r));
   $("reihenChips").innerHTML = reihen.map(r => {
@@ -1109,7 +1314,9 @@ function renderHome(){
   $("ketteChips").innerHTML = [["mehr", "Hintereinander"], ["einzeln", "Einzeln"]]
     .map(([k, t]) => `<button class="chip${S.kette === k ? " an" : ""}" data-kette="${k}">${t}</button>`).join("");
   $("tempoChips").innerHTML = Object.entries(TEMPO).map(([k, t]) => `<button class="chip${S.tempo === k ? " an" : ""}" data-tempo="${k}">${t.name}</button>`).join("");
-  $("auswahlInfo").textContent = karten.length + " Aufgaben ausgewählt, davon " + faellig + " heute dran. Eine Reihe allein antippen = nur diese Reihe; Medaille an der Reihe, wenn du sie allein gespielt hast.";
+  $("auswahlInfo").textContent = S.op === "pvs"
+    ? "Punkt vor Strich, Stufe " + S.pvs + " (" + PVS_STUFEN[S.pvs] + "): Die Aufgaben werden jedes Mal neu gemischt und nutzen die gewählten Reihen. Sie zählen für Lerntag, Medaillen und Karotten, aber nicht für ⭐ sicher."
+    : karten.length + " Aufgaben ausgewählt, davon " + faellig + " heute dran. Eine Reihe allein antippen = nur diese Reihe; Medaille an der Reihe, wenn du sie allein gespielt hast.";
 
   const w = weekStatus(DAYS, now);
   $("woche").innerHTML = w.cells.map(c => `<div class="tag${c.today ? " heute" : ""}${c.done ? " ok" : ""}">${c.label}<i>${c.done ? "✅" : c.future ? "·" : "○"}</i></div>`).join("");
@@ -1170,10 +1377,10 @@ function renderTafel(){
 /* ----- Spiel ----- */
 let G = null, RAF = 0, WEITER_T = 0;
 function spielStart(art){
-  if(art === "rennen" || art === "blitz" || art === "memory") return miniStart(art);
+  if(["rennen", "blitz", "memory", "zuerst", "klammer"].includes(art)) return miniStart(art);
   const karten = aktuelleKarten();
   if(!karten.length){ alert("Bitte mindestens eine Reihe auswählen."); return; }
-  const level = levelBauen(karten, P, Date.now(), 10);
+  const level = S.op === "pvs" ? pvsAufgaben(S.pvs, S.rows, 10) : levelBauen(karten, P, Date.now(), 10);
   G = { art, queue:level.slice(), total:level.length, geschafft:0, herzen:3, fehler:0, zeiten:[], karotten:0,
         versucht:new Set(), aktiv:null, lock:false, eingabe:"", fallMs:TEMPO[S.tempo].ms, rows:[], kette:S.kette,
         sicherVorher:sicherZahl(), tagVorher:dayDone(DAYS[dayKey(Date.now())]), sterneVorher:STARS.w.length,
@@ -1198,7 +1405,7 @@ function naechste(){
   const c = G.queue.shift();
   G.aktiv = { c, erst:!G.versucht.has(c.id), t0:performance.now(), aktivAb:performance.now() };
   G.lock = false; G.eingabe = "";
-  const a = $("aufgabe"); a.className = "aufgabe"; a.textContent = frage(c).text + " = ?";
+  zeigeAufgabe(c);
   kopfMalen();
   const an = $("anzeige"); an.className = "anzeige"; an.textContent = "";
 }
@@ -1227,9 +1434,23 @@ function naechsteReihe(){
   G.aktiv.erst = !G.versucht.has(G.aktiv.c.id);
   G.aktiv.el.classList.add("aktiv");
   G.lock = false;
-  const a = $("aufgabe"); a.className = "aufgabe"; a.textContent = frage(G.aktiv.c).text + " = ?";
+  zeigeAufgabe(G.aktiv.c);
   kopfMalen();
   RAF = requestAnimationFrame(fallen);
+}
+function zeigeAufgabe(c){
+  const a = $("aufgabe"), t = frage(c).text;
+  a.className = "aufgabe" + (t.length > 12 ? " lang" : ""); a.textContent = t + " = ?";
+  $("rechenweg").hidden = true;
+}
+/* Rechenweg nach einem Fehler bei Punkt vor Strich: erster Schritt farbig, mit dem Grund */
+function rechenwegZeigen(c){
+  const weg = rechenweg(c.t); if(!weg) return;
+  const n = ["①", "②", "③", "④", "⑤", "⑥"], erst = weg[0];
+  /* mit Klammer ist der erste Schritt nach Schulregel immer in der Klammer */
+  const grund = c.t.includes("(") ? "Klammer zuerst!" : PUNKT(erst.op) && c.t.some(STRICH) ? "Punkt vor Strich!" : "";
+  $("rechenweg").innerHTML = weg.map((w, i) => `<div>${n[i] || "•"} ${i === 0 ? `<mark>${w.a} ${w.op} ${w.b}</mark>` : `${w.a} ${w.op} ${w.b}`} = ${w.wert}${i === 0 && grund ? ` <span class="klein">${grund}</span>` : ""}</div>`).join("");
+  $("rechenweg").hidden = false;
 }
 function landeY(el){ return Math.max(0, $("feld").clientHeight - $("wiese").offsetHeight * 0.55 - el.offsetHeight); }
 function fallen(){
@@ -1252,7 +1473,7 @@ function antwort(wert){
   G.lock = true; G.lockAt = performance.now();
   const { c, erst, aktivAb } = G.aktiv, f = frage(c), ms = performance.now() - aktivAb, ok = wert === f.a, now = Date.now();
   if(erst){
-    P[c.id] = grade(P[c.id], ok, G.art, ms, now);
+    if(c.o !== "x") P[c.id] = grade(P[c.id], ok, G.art, ms, now);   /* Punkt vor Strich: kein Karteikasten */
     DAYS[dayKey(now)] = countDay(DAYS[dayKey(now)], ok);
     G.versucht.add(c.id);
     if(ok) G.karotten++;
@@ -1270,7 +1491,9 @@ function antwort(wert){
     G.queue.splice(Math.min(3, G.queue.length), 0, c);
     ton("falsch"); laune(pf, "traurig", 1600);
     auf.className = "aufgabe rot"; auf.textContent = loesung(c);
+    if(c.o === "x") rechenwegZeigen(c);
   }
+  if(loesung(c).length > 16) auf.classList.add("lang");
   if(G.art === "kisten"){
     for(const b of G.aktiv.el.querySelectorAll(".ballen")){
       const w = +b.dataset.wert;
@@ -1282,7 +1505,7 @@ function antwort(wert){
   }
   kopfMalen();
   persist();
-  WEITER_T = setTimeout(naechste, ok ? 750 : 1900);
+  WEITER_T = setTimeout(naechste, ok ? 750 : c.o === "x" ? 3600 : 1900);
 }
 function plusEins(){
   const el = document.createElement("div"); el.className = "plus"; el.textContent = "+1 🥕";
@@ -1298,6 +1521,7 @@ function taste(k){
 }
 function spielEnde(){
   cancelAnimationFrame(RAF); clearTimeout(WEITER_T);
+  $("rechenweg").hidden = true;
   $("reihen").innerHTML = "";
   const fertig = G.herzen > 0 && !G.queue.length;
   const schnitt = G.zeiten.length ? G.zeiten.reduce((a, b) => a + b, 0) / G.zeiten.length : Infinity;
@@ -1305,7 +1529,8 @@ function spielEnde(){
   let bonus = 0;
   if(med){
     MED[med]++; bonus = MED_KAROTTEN[med];
-    if(G.reihen.length === 1){
+    if(G.op === "pvs" && (med === "gold" || med === "silber")) STAT.regelGut++;
+    if(G.reihen.length === 1 && G.op !== "pvs"){
       const r = G.reihen[0], rang = { bronze:1, silber:2, gold:3 };
       if(!MED.reihen[r] || rang[med] > rang[MED.reihen[r]]) MED.reihen[r] = med;
     }
@@ -1326,7 +1551,7 @@ function spielEnde(){
   if(G.art === "kisten" && Object.values(P).some(p => p.wt)) zeilen.push(`<span class="klein">Tipp: Beim RECHNEN werden Aufgaben richtig „sicher“ ⭐</span>`);
   STAT.richtig += G.karotten;
   zeilen.push(...belohnen([["richtig", G.karotten], ["level", fertig ? 1 : 0], ["rechnen_level", fertig && G.art === "rechnen" ? 1 : 0],
-    ["medaille_sg", med === "gold" || med === "silber" ? 1 : 0]]));
+    ["medaille_sg", med === "gold" || med === "silber" ? 1 : 0], ["pvs_level", fertig && G.op === "pvs" ? 1 : 0]]));
   $("ergText").innerHTML = zeilen.map(z => `<p>${z}</p>`).join("");
   if(med || sternNeu) ton("medaille");
   $("ergFuettern").style.display = !ausgewachsen(PF.w) && SHOP.k >= Math.min(...FUTTER.map(f => f.preis)) ? "" : "none";
@@ -1336,7 +1561,7 @@ function spielEnde(){
 function spielAbbrechen(){
   if(!G) return;
   cancelAnimationFrame(RAF); clearTimeout(WEITER_T);
-  $("reihen").innerHTML = ""; $("bahn").innerHTML = ""; $("memory").innerHTML = "";
+  $("reihen").innerHTML = ""; $("bahn").innerHTML = ""; $("memory").innerHTML = ""; $("regel").innerHTML = ""; $("rechenweg").hidden = true;
   /* Verdiente Karotten bleiben, auch ohne Levelende (nur keine Medaille) */
   SHOP = { ...SHOP, k:SHOP.k + G.karotten };
   const richtig = G.art === "rennen" ? G.richtig : G.mini ? 0 : G.karotten;
@@ -1435,7 +1660,7 @@ function statistik(){
   for(let r = 1; r <= 12; r++){ let alle = true; for(let k = 1; k <= 10; k++){ const p = P["m:" + k + ":" + r]; if(!p || p.f !== 4) alle = false; } if(alle) reihe++; }
   return { medaillen:MED.gold + MED.silber + MED.bronze, gold:MED.gold, sicherM:sicher("m"), sicherD:sicher("d"), reiheSicher:reihe,
     stufe:stufeVon(PF.w), siege:STAT.siege, memoryBest:STAT.memoryBest, blitzBest:STAT.blitzBest, sterne:STARS.w.length,
-    tiere:TIERE.filter(t => SHOP.owned.includes(t.id)).length,
+    tiere:TIERE.filter(t => SHOP.owned.includes(t.id)).length, regelGut:STAT.regelGut, klammerPerfekt:STAT.klammerPerfekt,
     richtig:STAT.richtig, reiterOutfit:["reithelm", "reithose", "reitstiefel"].every(i => SHOP.owned.includes(i)), tageshelden:STAT.tageshelden };
 }
 /* Ereignisse an die Tagesaufgaben melden, Karotten gutschreiben, neue Abzeichen vergeben.
@@ -1463,11 +1688,13 @@ function toast(zeilen){
 }
 
 /* ----- Spielwiese: Pferderennen, Wahr oder falsch, Memory ----- */
-const SPIEL_NAME = { rennen:"🏇 Pferderennen", blitz:"⚡ Wahr oder falsch?", memory:"🧠 Memory" };
+const SPIEL_NAME = { rennen:"🏇 Pferderennen", blitz:"⚡ Wahr oder falsch?", memory:"🧠 Memory", zuerst:"👆 Was zuerst?", klammer:"🧩 Klammer-Rätsel" };
 const STUFE_TEXT = {
   rennen:{ leicht:"Wirbelwind trabt gemütlich", mittel:"Wirbelwind galoppiert", schwer:"Wirbelwind fliegt nur so dahin!" },
   blitz:{ leicht:"Falsche Ergebnisse liegen weit daneben", mittel:"Mal weit, mal knapp daneben", schwer:"Falsche Ergebnisse sind ganz knapp daneben" },
   memory:{ leicht:"4 Paare", mittel:"6 Paare", schwer:"8 Paare" },
+  zuerst:{ leicht:"Eine Mal- oder Geteiltaufgabe, z. B. 2 + 3 · 4", mittel:"Zwei Punktrechnungen oder Klammern", schwer:"Alles gemischt, lange Aufgaben" },
+  klammer:{ leicht:"Drei Zahlen, nur + und ·", mittel:"Drei Zahlen mit + − ·", schwer:"Vier Zahlen" },
 };
 let STUFE_FUER = null;
 function stufeWaehlen(art){
@@ -1477,21 +1704,22 @@ function stufeWaehlen(art){
     <i>${d.bild}</i><div><b>${d.name}</b><span>${STUFE_TEXT[art][k]}</span></div><em>🥕 ×${String(d.faktor).replace(".", ",")}</em></button>`).join("");
   $("stufeWahl").classList.add("an");
 }
-function setSpielArt(art){ const sp = $("spiel"); ["rechnen", "rennen", "blitz", "memory"].forEach(k => sp.classList.toggle(k, art === k)); }
+function setSpielArt(art){ const sp = $("spiel"); ["rechnen", "rennen", "blitz", "memory", "zuerst", "klammer"].forEach(k => sp.classList.toggle(k, art === k)); }
 function aufgabenFolge(){ return levelBauen(G.karten, P, Date.now(), Math.min(40, G.karten.length), Math.random, 40); }
 function miniStart(art){
   const karten = aktuelleKarten();
   if(!karten.length){ alert("Bitte mindestens eine Reihe auswählen."); return; }
   cancelAnimationFrame(RAF); clearTimeout(WEITER_T);
   setSpielArt(art);
-  $("reihen").innerHTML = ""; $("bahn").innerHTML = ""; $("memory").innerHTML = "";
+  $("reihen").innerHTML = ""; $("bahn").innerHTML = ""; $("memory").innerHTML = ""; $("regel").innerHTML = ""; $("rechenweg").hidden = true;
   G = { art, mini:true, stufe:S.stufen[art] || "mittel", karten, karotten:0, richtig:0, falsch:0, lock:false, eingabe:"", versucht:new Set(),
         tagVorher:dayDone(DAYS[dayKey(Date.now())]), sterneVorher:STARS.w.length };
   zeige("spiel");
   pferdMalen($("spPferd"));
   $("punkte").innerHTML = ""; $("spKarotten").textContent = "🥕 " + SHOP.k;
   ton("start");
-  if(art === "rennen") rennenStart(); else if(art === "blitz") blitzStart(); else memoryStart();
+  if(art === "rennen") rennenStart(); else if(art === "blitz") blitzStart(); else if(art === "memory") memoryStart();
+  else regelStart();
 }
 function zeigeErgebnis(emoji, laune_, zeilen, ereignisse){
   cancelAnimationFrame(RAF); clearTimeout(WEITER_T);
@@ -1607,6 +1835,80 @@ function blitzEnde(){
      `<span class="klein">Jede falsche Antwort zieht einen Punkt ab — Raten lohnt sich nicht.</span>`], [["blitz", punkte]]);
 }
 
+/* „Was zuerst?“ und Klammer-Rätsel: je 8 Aufgaben, eine Karotte je fehlerfrei gelöste, +3 wenn alles fehlerfrei,
+   mal Schwierigkeitsfaktor. Zählen nicht für den Lerntag (nichts wird ausgerechnet bzw. es wird gewählt). */
+const REGEL_RUNDE = 8;
+function regelStart(){
+  G.nr = 0; G.ohneFehler = 0; G.fehler = 0;
+  const a = $("aufgabe"); a.className = "aufgabe"; a.textContent = "";
+  if(G.art === "zuerst") zuerstNeu(); else klammerNeu();
+}
+function regelKopf(){ $("herzen").textContent = "🧩 " + G.nr + " / " + REGEL_RUNDE; $("spKarotten").textContent = "🥕 " + (SHOP.k + G.karotten); }
+function zuerstNeu(){
+  if(!G || G.ende) return;
+  if(G.nr >= REGEL_RUNDE){ regelEnde(); return; }
+  G.nr++; G.tFehler = false; G.lock = false;
+  const stufe = G.stufe === "leicht" ? 1 : G.stufe === "schwer" ? 4 : (Math.random() < 0.5 ? 2 : 3);
+  G.t = aufraeumen(pvsAufgabe(stufe, S.rows).t);
+  zuerstMalen("Tippe auf die Rechnung, die zuerst drankommt", "");
+}
+function zuerstMalen(hinweis, cls){
+  const kand = G.t.map((x, i) => RECHEN.includes(x) && typeof G.t[i - 1] === "number" && typeof G.t[i + 1] === "number" ? i : -1).filter(i => i >= 0);
+  $("regel").innerHTML = `<div class="r-hinweis ${cls}">${esc(hinweis)}</div><div class="r-term">${esc(zeichenText(G.t))}</div>
+    <div class="r-chips">${kand.map(i => `<button class="r-chip" data-zuerst="${i}">${G.t[i - 1]} ${G.t[i]} ${G.t[i + 1]}</button>`).join("")}</div>`;
+  regelKopf();
+}
+function zuerstTipp(j){
+  if(!G || G.art !== "zuerst" || G.lock || G.ende) return;
+  const pf = $("spPferd");
+  if(erlaubt(G.t, j)){
+    const a = G.t[j - 1], op = G.t[j], b = G.t[j + 1], w = rechne(a, op, b);
+    G.t = ausfuehren(G.t, j); ton("ok");
+    if(G.t.length === 1){
+      G.lock = true;
+      if(!G.tFehler){ G.ohneFehler++; G.karotten++; }
+      laune(pf, "froh", 800);
+      $("regel").innerHTML = `<div class="r-hinweis ok">✓ ${a} ${op} ${b} = ${w}</div><div class="r-term" style="color:var(--gruen)">= ${G.t[0]} 🎉</div>`;
+      WEITER_T = setTimeout(zuerstNeu, 1300);
+    } else zuerstMalen(`✓ ${a} ${op} ${b} = ${w} — und was kommt jetzt?`, "ok");
+  } else {
+    G.fehler++; G.tFehler = true; ton("falsch"); laune(pf, "traurig", 900);
+    zuerstMalen("✗ " + warumNicht(G.t, j), "rot");
+  }
+}
+function klammerNeu(){
+  if(!G || G.ende) return;
+  if(G.nr >= REGEL_RUNDE){ regelEnde(); return; }
+  G.nr++; G.lock = false; G.r = klammerRaetsel(G.stufe);
+  $("regel").innerHTML = `<div class="r-hinweis">Wo kommt die Klammer hin, damit es stimmt?</div>
+    <div class="r-term">${esc(G.r.basis)} = <span class="r-ziel">${G.r.ziel}</span></div>
+    <div class="r-optionen">${G.r.optionen.map((o, i) => `<button class="r-option" data-klammer="${i}">${esc(o.text)}</button>`).join("")}</div>`;
+  regelKopf();
+}
+function klammerTipp(i){
+  if(!G || G.art !== "klammer" || G.lock || G.ende) return;
+  G.lock = true;
+  const o = G.r.optionen[i], pf = $("spPferd");
+  $("regel").querySelectorAll(".r-option").forEach((b, k) => {
+    const x = G.r.optionen[k];
+    b.innerHTML = esc(x.text) + `<small>= ${x.wert}</small>`;
+    if(x.ok) b.classList.add("richtig"); else if(k === i) b.classList.add("falsch");
+  });
+  if(o.ok){ G.ohneFehler++; G.karotten++; ton("ok"); laune(pf, "froh", 800); }
+  else { G.fehler++; ton("falsch"); laune(pf, "traurig", 1200); }
+  regelKopf();
+  WEITER_T = setTimeout(klammerNeu, o.ok ? 1300 : 2800);
+}
+function regelEnde(){
+  if(G.ende) return;
+  const perfekt = G.fehler === 0;
+  G.karotten = mitFaktor(G.ohneFehler + (perfekt ? 3 : 0), G.stufe);
+  if(G.art === "klammer" && perfekt && G.stufe !== "leicht") STAT.klammerPerfekt++;
+  $("regel").innerHTML = "";
+  zeigeErgebnis(perfekt ? "🧩" : "👍", G.ohneFehler >= REGEL_RUNDE / 2 ? "froh" : null,
+    [`<b>${G.ohneFehler} von ${REGEL_RUNDE}</b> ohne Fehler gelöst` + (perfekt ? " — alles fehlerfrei! 🎉" : "")], [["regelspiel", 1]]);
+}
+
 /* Memory */
 function memoryStart(){
   G.mkarten = memoryKarten(G.karten, Math.random, MEM_PAARE[G.stufe]); G.offen = [];
@@ -1618,7 +1920,7 @@ function memoryStart(){
 function memoryMalen(){
   $("memory").innerHTML = G.mkarten.map((k, i) => {
     const gef = G.gefunden.has(k.paar), offen = gef || G.offen.includes(i);
-    return `<button class="memkarte m-${k.art}${offen ? " offen" : ""}${gef ? " gefunden" : ""}" data-mem="${i}">${offen ? esc(k.text) : `<span class="mz">?</span>`}</button>`;
+    return `<button class="memkarte m-${k.art}${k.text.length > 7 ? " lang" : ""}${offen ? " offen" : ""}${gef ? " gefunden" : ""}" data-mem="${i}">${offen ? esc(k.text) : `<span class="mz">?</span>`}</button>`;
   }).join("");
 }
 function memoryTipp(i){
@@ -1720,6 +2022,10 @@ $("losRechnen").onclick = () => spielStart("rechnen");
 $("spielZu").onclick = () => { if(G && ((!G.mini && G.geschafft === 0) || confirm(G.mini ? "Spiel beenden?" : "Level beenden? Was du schon beantwortet hast, bleibt gespeichert."))) spielAbbrechen(); };
 $("blitzJa").addEventListener("pointerdown", () => blitzAntwort(true));
 $("blitzNein").addEventListener("pointerdown", () => blitzAntwort(false));
+$("regel").addEventListener("click", e => {
+  const z = e.target.closest("[data-zuerst]"); if(z){ zuerstTipp(+z.dataset.zuerst); return; }
+  const k = e.target.closest("[data-klammer]"); if(k) klammerTipp(+k.dataset.klammer);
+});
 $("memory").addEventListener("click", e => { const b = e.target.closest("[data-mem]"); if(b) memoryTipp(+b.dataset.mem); });
 $("ergNochmal").onclick = () => spielStart(G ? G.art : "kisten");
 $("ergZurueck").onclick = () => { G = null; renderHome(); zeige("home"); };
@@ -1771,6 +2077,7 @@ document.addEventListener("click", e => {
   }
   else if(d.nurreihe){ S.rows = [+d.nurreihe]; S.tafelOp === "d" && S.op === "mal" && (S.op = "geteilt"); persist(); renderHome(); $("reihenChips").scrollIntoView({ behavior:"smooth", block:"center" }); return; }
   else if(d.tempo){ S.tempo = d.tempo; }
+  else if(d.pvs){ S.pvs = +d.pvs; }
   else if(d.kette){ S.kette = d.kette; }
   else if(d.tafel){ S.tafelOp = d.tafel; }
   else if(d.fell){ S.fell = d.fell; persist(); if(VIEW === "start") renderStart(); else renderHome(); return; }

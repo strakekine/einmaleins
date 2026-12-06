@@ -224,6 +224,71 @@ ok(await pg.locator('[data-tkaufen="hund"]').isDisabled(), "Hund zu teuer");
 await pg.click("#ladenZu");
 ok(await pg.locator("#homePferd .tier").count() === 1, "Katze auch im Startbild");
 
+/* Punkt vor Strich: Rechnen, falsche Antwort zeigt Rechenweg, kein Karteikasten */
+await pg.click('#opChips [data-op="pvs"]');
+ok(await pg.locator("#pvsChips button").count() === 4, "vier Stufen sichtbar");
+await pg.click('#pvsChips [data-pvs="1"]');
+const pVorher = await pg.evaluate(() => Object.keys(P).length);
+await pg.click("#losRechnen");
+let erstePvs = true;
+for(let x = 0; x < 40 && await view() === "spiel"; x++){
+  await pg.waitForFunction(() => !G || G.ende || (G.aktiv && !G.lock));
+  if(await view() !== "spiel") break;
+  const { a, o } = await pg.evaluate(() => ({ a:frage(G.aktiv.c).a, o:G.aktiv.c.o }));
+  ok(o === "x", "Aufgabe ist Punkt vor Strich");
+  const tipp = erstePvs ? String(a + 1) : String(a);
+  for(const z of tipp) await pg.click(`#tasten [data-k="${z}"]`);
+  await pg.click('#tasten [data-k="ok"]');
+  await pg.waitForFunction(() => !G || G.ende || G.lock);
+  if(erstePvs){
+    ok(await pg.isVisible("#rechenweg") && (await pg.textContent("#rechenweg")).includes("①"), "Rechenweg nach Fehler sichtbar");
+    erstePvs = false;
+  }
+}
+await pg.waitForFunction(() => VIEW === "ergebnis", null, { timeout:8000 });
+ok(await pg.evaluate(() => Object.keys(P).length) === pVorher, "Punkt vor Strich ändert den Karteikasten nicht");
+await pg.click("#ergZurueck");
+
+/* Heuballen mit Punkt vor Strich: die Falle liegt unter den Ballen */
+await pg.click('#pvsChips [data-pvs="2"]');
+await pg.click("#losKisten");
+await pg.waitForFunction(() => G && G.aktiv && !G.lock);
+const fl = await pg.evaluate(() => { const c = G.aktiv.c, f = falle(c.t); return { f, a:c.a, werte:[...G.aktiv.el.querySelectorAll(".ballen")].map(b => +b.dataset.wert) }; });
+ok(fl.f === fl.a || !Number.isInteger(fl.f) || fl.werte.includes(fl.f), "Falle (von links gerechnet) unter den Ballen");
+await pg.evaluate(() => spielAbbrechen());
+await pg.click('#opChips [data-op="mal"]');
+
+/* Was zuerst?: erst ein falscher Tipp (wenn es einen gibt), dann richtig bis zum Ende */
+await pg.click('[data-spiel="zuerst"]'); await pg.click('[data-stufewahl="mittel"]');
+let falschGetippt = false;
+for(let x = 0; x < 200 && await view() === "spiel"; x++){
+  await pg.waitForFunction(() => !G || G.ende || !G.lock);
+  if(await view() !== "spiel") break;
+  const { gut, schlecht } = await pg.evaluate(() => { const k = [...document.querySelectorAll("[data-zuerst]")].map(b => +b.dataset.zuerst); return { gut:k.find(j => erlaubt(G.t, j)), schlecht:k.find(j => !erlaubt(G.t, j)) }; });
+  if(!falschGetippt && schlecht !== undefined){
+    await pg.click(`[data-zuerst="${schlecht}"]`);
+    ok(/Punkt vor Strich|Erst die Klammer|Von links/.test(await pg.textContent(".r-hinweis")), "falscher Tipp: Hinweis auf die Regel");
+    falschGetippt = true; continue;
+  }
+  if(gut === undefined){ await pg.waitForTimeout(100); continue; }
+  await pg.click(`[data-zuerst="${gut}"]`);
+}
+await pg.waitForFunction(() => VIEW === "ergebnis", null, { timeout:15000 });
+ok(falschGetippt && (await pg.textContent("#ergText")).includes("7 von 8"), "Was zuerst?: 7 von 8 ohne Fehler");
+await pg.click("#ergZurueck");
+
+/* Klammer-Rätsel: alles richtig (Antworten aus der App) → Abzeichen Klammer-Detektiv */
+await pg.click('[data-spiel="klammer"]'); await pg.click('[data-stufewahl="mittel"]');
+for(let x = 0; x < 8; x++){
+  await pg.waitForFunction(() => !G || G.ende || !G.lock);
+  if(await view() !== "spiel") break;
+  const i = await pg.evaluate(() => G.r.optionen.findIndex(o => o.ok));
+  await pg.click(`[data-klammer="${i}"]`);
+}
+await pg.waitForFunction(() => VIEW === "ergebnis", null, { timeout:15000 });
+ok((await pg.textContent("#ergText")).includes("8 von 8") && await pg.evaluate(() => !!ABZ.klammer), "Klammer-Rätsel fehlerfrei, Abzeichen Klammer-Detektiv");
+await pg.click("#ergZurueck");
+
 /* Name tippen: Tastatur darf nicht wegklappen (Feld wird nicht neu gebaut) */
 await pg.evaluate(() => { document.getElementById("einst").open = true; });
 await pg.fill("#setName", ""); await pg.type("#setName", "Stella");
