@@ -123,6 +123,7 @@
   .r-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
   .r-chip{border:0;background:#fff;border-radius:16px;padding:12px 18px;font-size:clamp(24px,4.6vw,34px);font-weight:900;box-shadow:0 4px 0 var(--linie)}
   .r-chip:active{transform:translateY(3px)}
+  .r-chip.richtig{background:#effbe9;box-shadow:0 0 0 3px var(--gruen)} .r-chip.falsch{background:#ffecec;box-shadow:0 0 0 3px var(--rot)}
   .r-optionen{display:grid;gap:12px;max-width:520px;margin:0 auto}
   .r-option{border:3px solid var(--linie);background:#fff;border-radius:18px;padding:12px;font-size:clamp(24px,4.8vw,34px);font-weight:900}
   .r-option.richtig{border-color:var(--gruen);background:#effbe9} .r-option.falsch{border-color:var(--rot);background:#ffecec}
@@ -328,7 +329,7 @@
       <button class="spielknopf" data-spiel="rennen"><b>🏇</b>Pferderennen<small>Rechne schneller als das andere Pferd</small></button>
       <button class="spielknopf" data-spiel="blitz"><b>⚡</b>Wahr oder falsch?<small>60 Sekunden — stimmt das?</small></button>
       <button class="spielknopf" data-spiel="memory"><b>🧠</b>Memory<small>Finde Aufgabe und Ergebnis</small></button>
-      <button class="spielknopf" data-spiel="zuerst"><b>👆</b>Was zuerst?<small>Punkt vor Strich, Klammer zuerst — Schritt für Schritt</small></button>
+      <button class="spielknopf" data-spiel="zuerst"><b>👆</b>Was zuerst?<small>Welche Rechnung kommt zuerst? Ein Tipp je Aufgabe</small></button>
       <button class="spielknopf" data-spiel="klammer"><b>🧩</b>Klammer-Rätsel<small>Wo kommt die Klammer hin?</small></button>
     </div>
     <p class="klein">Vor jedem Spiel wählst du, wie schwer: 🌱 Leicht, 🌿 Mittel (🥕 ×1,5) oder 🌳 Schwer (🥕 ×2). Die Spiele üben mit den Reihen von „Was üben wir?“. Sicher ⭐ werden Aufgaben aber nur bei Heuballen und Rechnen.</p>
@@ -1031,7 +1032,7 @@ function needBackup(dirty, snooze, now){ return !!dirty && now - dirty >= 7 * DA
 
 /* ===================== Oberfläche ===================== */
 /* Fassung — bei JEDER Änderung hochzählen (am iPad läuft nach einem Push oft noch die alte Datei). */
-const FASSUNG = "06.12.2026 a";
+const FASSUNG = "06.12.2026 b";
 const KEY = "einmaleins_v1";
 const $ = id => document.getElementById(id);
 function esc(s){ return String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
@@ -1847,34 +1848,44 @@ function regelKopf(){ $("herzen").textContent = "🧩 " + G.nr + " / " + REGEL_R
 function zuerstNeu(){
   if(!G || G.ende) return;
   if(G.nr >= REGEL_RUNDE){ regelEnde(); return; }
-  G.nr++; G.tFehler = false; G.lock = false;
+  G.nr++; G.lock = false;
   const stufe = G.stufe === "leicht" ? 1 : G.stufe === "schwer" ? 4 : (Math.random() < 0.5 ? 2 : 3);
-  G.t = aufraeumen(pvsAufgabe(stufe, S.rows).t);
-  zuerstMalen("Tippe auf die Rechnung, die zuerst drankommt", "");
-}
-function zuerstMalen(hinweis, cls){
-  const kand = G.t.map((x, i) => RECHEN.includes(x) && typeof G.t[i - 1] === "number" && typeof G.t[i + 1] === "number" ? i : -1).filter(i => i >= 0);
-  $("regel").innerHTML = `<div class="r-hinweis ${cls}">${esc(hinweis)}</div><div class="r-term">${esc(zeichenText(G.t))}</div>
-    <div class="r-chips">${kand.map(i => `<button class="r-chip" data-zuerst="${i}">${G.t[i - 1]} ${G.t[i]} ${G.t[i + 1]}</button>`).join("")}</div>`;
+  /* mindestens zwei Rechnungen, sonst gibt es nichts zu wählen */
+  for(let v = 0; v < 50; v++){ G.t = aufraeumen(pvsAufgabe(stufe, S.rows).t); if(zuerstKandidaten(G.t).length >= 2) break; }
+  const kand = zuerstKandidaten(G.t);
+  $("regel").innerHTML = `<div class="r-hinweis">Welche Rechnung kommt zuerst? Einmal tippen!</div><div class="r-term">${esc(zeichenText(G.t))}</div>
+    <div class="r-chips">${kand.map(i => `<button class="r-chip" data-zuerst="${i}">${esc(zuerstText(G.t, i))}</button>`).join("")}</div>`;
   regelKopf();
 }
+/* Jede Rechnung ist ein Knopf — auch die neben einer Klammer, sonst gäbe es bei „(2 + 3) · 4“ nichts zu wählen.
+   Steht neben dem Zeichen eine Klammer, zeigt der Knopf die ganze Klammer: „(2 + 3) · 4“. */
+function zuerstKandidaten(t){ return t.map((x, i) => RECHEN.includes(x) ? i : -1).filter(i => i >= 0); }
+function zuerstText(t, j){
+  let a = j - 1, b = j + 1;
+  if(t[a] === ")") for(let d = 0; a >= 0; a--){ if(t[a] === ")") d++; else if(t[a] === "(" && --d === 0) break; }
+  if(t[b] === "(") for(let d = 0; b < t.length; b++){ if(t[b] === "(") d++; else if(t[b] === ")" && --d === 0) break; }
+  return zeichenText(t.slice(a, b + 1));
+}
+/* Ein Tipp je Aufgabe: richtig → weiter; falsch → Hinweis, die richtige(n) leuchten grün, dann weiter */
 function zuerstTipp(j){
   if(!G || G.art !== "zuerst" || G.lock || G.ende) return;
-  const pf = $("spPferd");
-  if(erlaubt(G.t, j)){
-    const a = G.t[j - 1], op = G.t[j], b = G.t[j + 1], w = rechne(a, op, b);
-    G.t = ausfuehren(G.t, j); ton("ok");
-    if(G.t.length === 1){
-      G.lock = true;
-      if(!G.tFehler){ G.ohneFehler++; G.karotten++; }
-      laune(pf, "froh", 800);
-      $("regel").innerHTML = `<div class="r-hinweis ok">✓ ${a} ${op} ${b} = ${w}</div><div class="r-term" style="color:var(--gruen)">= ${G.t[0]} 🎉</div>`;
-      WEITER_T = setTimeout(zuerstNeu, 1300);
-    } else zuerstMalen(`✓ ${a} ${op} ${b} = ${w} — und was kommt jetzt?`, "ok");
+  G.lock = true;
+  const pf = $("spPferd"), gut = erlaubt(G.t, j);
+  $("regel").querySelectorAll(".r-chip").forEach(b => {
+    const i = +b.dataset.zuerst;
+    if(erlaubt(G.t, i)) b.classList.add("richtig"); else if(i === j) b.classList.add("falsch");
+  });
+  const h = $("regel").querySelector(".r-hinweis");
+  if(gut){
+    const w = rechne(G.t[j - 1], G.t[j], G.t[j + 1]);
+    G.ohneFehler++; G.karotten++; ton("ok"); laune(pf, "froh", 800);
+    h.className = "r-hinweis ok"; h.textContent = `✓ Richtig! ${G.t[j - 1]} ${G.t[j]} ${G.t[j + 1]} = ${w} kommt zuerst`;
   } else {
-    G.fehler++; G.tFehler = true; ton("falsch"); laune(pf, "traurig", 900);
-    zuerstMalen("✗ " + warumNicht(G.t, j), "rot");
+    G.fehler++; ton("falsch"); laune(pf, "traurig", 1200);
+    h.className = "r-hinweis rot"; h.textContent = "✗ " + warumNicht(G.t, j) + " Das Grüne kommt zuerst.";
   }
+  regelKopf();
+  WEITER_T = setTimeout(zuerstNeu, gut ? 1300 : 3000);
 }
 function klammerNeu(){
   if(!G || G.ende) return;

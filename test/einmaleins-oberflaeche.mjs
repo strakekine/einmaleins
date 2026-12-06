@@ -258,21 +258,25 @@ ok(fl.f === fl.a || !Number.isInteger(fl.f) || fl.werte.includes(fl.f), "Falle (
 await pg.evaluate(() => spielAbbrechen());
 await pg.click('#opChips [data-op="mal"]');
 
-/* Was zuerst?: erst ein falscher Tipp (wenn es einen gibt), dann richtig bis zum Ende */
+/* Was zuerst?: ein Tipp je Aufgabe — die erste mit Fehler, der Rest richtig */
 await pg.click('[data-spiel="zuerst"]'); await pg.click('[data-stufewahl="mittel"]');
-let falschGetippt = false;
-for(let x = 0; x < 200 && await view() === "spiel"; x++){
+let falschGetippt = false, aufgaben = 0, zweiChips = true;
+for(let x = 0; x < 50 && await view() === "spiel"; x++){
   await pg.waitForFunction(() => !G || G.ende || !G.lock);
   if(await view() !== "spiel") break;
-  const { gut, schlecht } = await pg.evaluate(() => { const k = [...document.querySelectorAll("[data-zuerst]")].map(b => +b.dataset.zuerst); return { gut:k.find(j => erlaubt(G.t, j)), schlecht:k.find(j => !erlaubt(G.t, j)) }; });
+  const { gut, schlecht, n, nr } = await pg.evaluate(() => { const k = [...document.querySelectorAll("[data-zuerst]")].map(b => +b.dataset.zuerst); return { gut:k.find(j => erlaubt(G.t, j)), schlecht:k.find(j => !erlaubt(G.t, j)), n:k.length, nr:G.nr }; });
+  if(n < 2) zweiChips = false;
+  aufgaben++;
   if(!falschGetippt && schlecht !== undefined){
     await pg.click(`[data-zuerst="${schlecht}"]`);
     ok(/Punkt vor Strich|Erst die Klammer|Von links/.test(await pg.textContent(".r-hinweis")), "falscher Tipp: Hinweis auf die Regel");
-    falschGetippt = true; continue;
-  }
-  if(gut === undefined){ await pg.waitForTimeout(100); continue; }
-  await pg.click(`[data-zuerst="${gut}"]`);
+    ok(await pg.$(".r-chip.richtig") && await pg.$(".r-chip.falsch"), "falscher Tipp: richtige grün, eigene rot");
+    falschGetippt = true;
+  } else await pg.click(`[data-zuerst="${gut}"]`);
+  ok(await pg.evaluate(() => G.lock), "nach einem Tipp gesperrt");
+  await pg.waitForFunction(n0 => !G || G.ende || G.nr !== n0 || VIEW !== "spiel", nr, { timeout:5000 });
 }
+ok(aufgaben === 8 && zweiChips, "Was zuerst?: genau ein Tipp je Aufgabe, immer mindestens zwei zur Wahl");
 await pg.waitForFunction(() => VIEW === "ergebnis", null, { timeout:15000 });
 ok(falschGetippt && (await pg.textContent("#ergText")).includes("7 von 8"), "Was zuerst?: 7 von 8 ohne Fehler");
 await pg.click("#ergZurueck");

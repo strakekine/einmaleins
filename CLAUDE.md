@@ -120,8 +120,11 @@ vorher vier Entwürfe als Bild gezeigt, alle gewünscht):
   vor Strich, gleichrangig von links; zwei Malglieder dürfen beide zuerst), `warumNicht`, `rechenweg`, `ausfuehren`.
 - **Heuballen:** `pvsAuswahl` legt die **Falle** immer unter die Ballen, wenn sie ganz, ≥ 0 und anders ist. Nach einem
   Fehler zeigt `#rechenweg` Schritt für Schritt (erster Schritt farbig, „Punkt vor Strich!“/„Klammer zuerst!“), 3,6 s.
-- **Spielwiese:** „**Was zuerst?**“ (`zuerst*`: Rechnung antippen, die jetzt drankommt, sie fällt zusammen, bis eine Zahl
-  bleibt; falscher Tipp → Hinweis aus `warumNicht`; Leicht Stufe 1, Mittel 2/3, Schwer 4) und „**Klammer-Rätsel**“
+- **Spielwiese:** „**Was zuerst?**“ (`zuerst*`: **ein Tipp je Aufgabe** auf die Rechnung, die zuerst
+  drankommt — vom Nutzer, Fassung 06.12. b: vorher fiel sie zusammen und man tippte weiter bis zur Zahl, der zweite Tipp war
+  aber nur noch die einzige übrige Rechnung, sinnlos. Jedes Rechenzeichen ist ein Knopf, neben einer Klammer mit der ganzen
+  Klammer („(8 − 2) · 3“, `zuerstText`), sonst gäbe es bei Klammeraufgaben nur einen Knopf. Richtig → grün, weiter nach 1,3 s;
+  falsch → rot, die richtige(n) grün, Hinweis aus `warumNicht`, weiter nach 3 s; Leicht Stufe 1, Mittel 2/3, Schwer 4) und „**Klammer-Rätsel**“
   (`klammerRaetsel`: 3 bzw. 4 Zahlen ohne Geteilt, Ergebnis vorgegeben, 3 Schreibweisen, genau eine richtig — die
   falschen dürfen gleich ausgehen, z. B. „2 + (3 · 4)“, die Klammer, die nichts ändert). Je 8 Aufgaben (`REGEL_RUNDE`),
   Karotten = fehlerfrei gelöste + 3 bei allem fehlerfrei, × Stufe; zählen nicht für den Lerntag.
